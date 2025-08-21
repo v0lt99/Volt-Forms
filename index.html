@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volt Forms — Form Builder</title>
+  <style>
+    /* ===== Base styles from user ===== */
+    body {
+      font-family: Cursive, Sans-serif;
+      background-color: #000000;
+      color: #fefefe;
+      margin: 0;
+      min-height: 100dvh;
+    }
+    .btn {
+      background-color: rgba(20, 0, 255, 1);
+      padding: 5px 15px;
+      border-radius: 10px;
+      color: #000000;
+      box-shadow: 1px 1px #ff1400;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .btn:hover {
+      background-color: rgba(20, 0, 255, 0.5);
+      cursor: pointer;
+      border-radius: 5px; /* fixed unit */
+    }
+    .btn:focus {
+      cursor: crosshair;
+      padding: 7px 17px;
+      outline: none;
+    }
+
+    /* ===== Layout & Utilities ===== */
+    .wrap { display: grid; grid-template-columns: 320px 1fr 360px; gap: 16px; padding: 16px; }
+    header { display:flex; align-items:center; justify-content:space-between; padding:16px; border-bottom:1px solid #222; background:#050505; position:sticky; top:0; z-index:5 }
+    h1 { margin:0; font-size: clamp(1.2rem, 2.5vw, 1.8rem); }
+    .panel { background: #0c0c0c; border: 1px solid #1f1f1f; border-radius: 12px; padding: 12px; }
+    .panel h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stack { display:flex; flex-direction:column; gap:8px }
+    .inline { display:flex; gap:8px; align-items:center }
+    .muted { color: #bfbfbf; font-size: .9rem }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0b0b0b; border:1px dashed #2b2b2b; border-radius:10px; padding:10px; white-space:pre; overflow:auto; max-height:40vh }
+    .field-card { background:#111; border:1px solid #262626; border-radius:10px; padding:10px; display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center }
+    .field-card:hover { border-color:#3a3a3a }
+    .field-title { font-weight:600 }
+    .ghost { opacity:.4 }
+    input[type="text"], input[type="number"], input[type="email"], input[type="date"], input[type="url"], textarea, select {
+      width: 100%;
+      background:#000; color:#fefefe; border:1px solid #2a2a2a; border-radius:8px; padding:8px;
+    }
+    label { font-size:.95rem }
+    .pill { padding:2px 8px; border-radius:999px; font-size:.75rem; border:1px solid #2a2a2a; background:#0a0a0a }
+    .danger { background:#2b0000; color:#ffb3b3; }
+    .success { background:#002b00; color:#b8ffb8 }
+
+    /* Preview form styles (what end users see) */
+    .form-preview form { display:flex; flex-direction:column; gap:12px }
+    .field { display:flex; flex-direction:column; gap:6px }
+    .hint { font-size:.85rem; color:#c8c8c8 }
+
+    /* Mobile */
+    @media (max-width: 1024px) {
+      .wrap { grid-template-columns: 1fr; }
+      .panel { order: initial }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚡ Volt Forms — No‑backend Form Builder (GitHub Pages ready)</h1>
+    <div class="inline">
+      <button class="btn" id="btn-new">New</button>
+      <button class="btn" id="btn-save">Save</button>
+      <button class="btn" id="btn-load">Load</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Builder Sidebar -->
+    <section class="panel" id="builder">
+      <h2>🧰 Fields</h2>
+      <div class="stack">
+        <div class="row">
+          <select id="new-type">
+            <option value="text">Text</option>
+            <option value="email">Email</option>
+            <option value="number">Number</option>
+            <option value="textarea">Textarea</option>
+            <option value="select">Select</option>
+            <option value="radio">Radio Group</option>
+            <option value="checkbox">Checkbox</option>
+            <option value="date">Date</option>
+            <option value="url">URL</option>
+            <option value="file">File</option>
+          </select>
+          <button class="btn" id="btn-add">Add Field</button>
+        </div>
+
+        <div class="stack" id="field-list" aria-live="polite"></div>
+        <p class="muted">Tip: use ↑ / ↓ to reorder (or drag by holding the mouse on a card).</p>
+      </div>
+    </section>
+
+    <!-- Live Preview -->
+    <section class="panel form-preview">
+      <h2>🔎 Live Preview</h2>
+      <div class="stack">
+        <div class="row">
+          <input id="form-title" type="text" placeholder="Form Title (e.g., Contact Us)" />
+          <input id="form-id" type="text" placeholder="Form ID/Name (e.g., contactForm)" />
+        </div>
+        <div class="row">
+          <input id="form-action" type="url" placeholder="Action URL (leave empty to use built‑in collector)" />
+          <select id="form-method">
+            <option value="POST">POST</option>
+            <option value="GET">GET</option>
+          </select>
+        </div>
+        <label class="inline"><input id="use-collector" type="checkbox" checked> Use built‑in submission collector (localStorage)</label>
+        <div id="preview"></div>
+      </div>
+    </section>
+
+    <!-- Export / Code -->
+    <section class="panel">
+      <h2>📦 Export</h2>
+      <div class="stack">
+        <div class="inline">
+          <button class="btn" id="btn-generate">Generate HTML</button>
+          <button class="btn" id="btn-copy">Copy</button>
+          <button class="btn" id="btn-download">Download .html</button>
+        </div>
+        <div class="code" id="export"></div>
+        <p class="muted">Host this single file on GitHub Pages or any static host. If you left the Action URL empty and enabled the built‑in collector, submissions are saved in the visitor's browser (localStorage) and shown below.</p>
+      </div>
+
+      <div class="stack" style="margin-top:12px">
+        <h2>🗂 Submissions (built‑in collector)</h2>
+        <div class="inline">
+          <button class="btn" id="btn-refresh-sub">Refresh</button>
+          <button class="btn danger" id="btn-clear-sub">Clear All</button>
+        </div>
+        <div id="subs" class="code" style="max-height:28vh"></div>
+      </div>
+    </section>
+  </main>
+
+  <template id="field-card-tpl">
+    <div class="field-card" draggable="true">
+      <div>
+        <div class="field-title"></div>
+        <div class="muted"></div>
+      </div>
+      <div class="inline">
+        <button class="btn" data-act="edit" title="Edit">✏️</button>
+        <button class="btn" data-act="dup" title="Duplicate">📄</button>
+        <button class="btn danger" data-act="del" title="Delete">🗑️</button>
+        <button class="btn" data-act="up" title="Move Up">↑</button>
+        <button class="btn" data-act="down" title="Move Down">↓</button>
+      </div>
+    </div>
+  </template>
+
+  <dialog id="editor">
+    <form method="dialog" class="stack" style="min-width: min(560px, 95vw)">
+      <h3>Edit Field</h3>
+      <input type="hidden" id="e-id" />
+      <div class="row">
+        <div class="stack">
+          <label>Type
+            <select id="e-type">
+              <option value="text">Text</option>
+              <option value="email">Email</option>
+              <option value="number">Number</option>
+              <option value="textarea">Textarea</option>
+              <option value="select">Select</option>
+              <option value="radio">Radio Group</option>
+              <option value="checkbox">Checkbox</option>
+              <option value="date">Date</option>
+              <option value="url">URL</option>
+              <option value="file">File</option>
+            </select>
+          </label>
+        </div>
+        <div class="stack">
+          <label>Label<input id="e-label" type="text" /></label>
+        </div>
+      </div>
+      <div class="row">
+        <label class="stack">Name <input id="e-name" type="text" placeholder="e.g., fullName" /></label>
+        <label class="stack">Placeholder <input id="e-ph" type="text" placeholder="Shown inside input" /></label>
+      </div>
+      <div class="row">
+        <label class="stack">Min <input id="e-min" type="number" /></label>
+        <label class="stack">Max <input id="e-max" type="number" /></label>
+      </div>
+      <div class="row-3">
+        <label class="stack">Required <select id="e-req"><option value="false">No</option><option value="true">Yes</option></select></label>
+        <label class="stack">Pattern <input id="e-pattern" type="text" placeholder="Regex (optional)" /></label>
+        <label class="stack">Hint <input id="e-hint" type="text" placeholder="Help/Hint text" /></label>
+      </div>
+      <div class="stack" id="e-options-wrap">
+        <label class="stack">Options (for Select/Radio). One per line:
+          <textarea id="e-options" rows="5" placeholder="Option A\nOption B\nOption C"></textarea>
+        </label>
+      </div>
+      <menu class="inline" style="justify-content:flex-end">
+        <button class="btn" value="cancel">Cancel</button>
+        <button class="btn success" id="e-save" value="default">Save</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script>
+    // ===== State =====
+    let fields = [];
+    const $ = (q, el=document) => el.querySelector(q);
+    const $$ = (q, el=document) => Array.from(el.querySelectorAll(q));
+    const uid = () => Math.random().toString(36).slice(2, 9);
+
+    const els = {
+      list: $('#field-list'),
+      addType: $('#new-type'),
+      btnAdd: $('#btn-add'),
+      preview: $('#preview'),
+      export: $('#export'),
+      title: $('#form-title'),
+      formId: $('#form-id'),
+      action: $('#form-action'),
+      method: $('#form-method'),
+      collector: $('#use-collector'),
+      btnGen: $('#btn-generate'),
+      btnCopy: $('#btn-copy'),
+      btnDownload: $('#btn-download'),
+      btnNew: $('#btn-new'),
+      btnSave: $('#btn-save'),
+      btnLoad: $('#btn-load'),
+      subs: $('#subs'),
+      btnRefreshSub: $('#btn-refresh-sub'),
+      btnClearSub: $('#btn-clear-sub'),
+      editor: $('#editor'),
+      e: {
+        id: $('#e-id'), type: $('#e-type'), label: $('#e-label'), name: $('#e-name'), ph: $('#e-ph'),
+        min: $('#e-min'), max: $('#e-max'), req: $('#e-req'), pattern: $('#e-pattern'), hint: $('#e-hint'),
+        optionsWrap: $('#e-options-wrap'), options: $('#e-options'), save: $('#e-save'),
+      }
+    };
+
+    // ===== Field CRUD =====
+    function addField(type) {
+      const base = {
+        id: uid(), type, label: type.charAt(0).toUpperCase()+type.slice(1), name: type+"_"+fields.length,
+        placeholder: '', required: false, min: '', max: '', pattern: '', hint: '', options: ['Option 1','Option 2']
+      };
+      if (type === 'checkbox') base.label = 'I agree';
+      fields.push(base);
+      renderList();
+      renderPreview();
+    }
+
+    function editField(id) {
+      const f = fields.find(x=>x.id===id);
+      if (!f) return;
+      els.e.id.value = f.id;
+      els.e.type.value = f.type;
+      els.e.label.value = f.label;
+      els.e.name.value = f.name;
+      els.e.ph.value = f.placeholder || '';
+      els.e.min.value = f.min || '';
+      els.e.max.value = f.max || '';
+      els.e.req.value = String(!!f.required);
+      els.e.pattern.value = f.pattern || '';
+      els.e.hint.value = f.hint || '';
+      els.e.options.value = (f.options||[]).join('\n');
+      toggleOptions();
+      els.editor.showModal();
+    }
+
+    function saveEdit(ev) {
+      ev?.preventDefault?.();
+      const id = els.e.id.value;
+      const f = fields.find(x=>x.id===id);
+      if (!f) return;
+      f.type = els.e.type.value;
+      f.label = els.e.label.value || f.label;
+      f.name = els.e.name.value || f.name;
+      f.placeholder = els.e.ph.value;
+      f.min = els.e.min.value;
+      f.max = els.e.max.value;
+      f.required = els.e.req.value === 'true';
+      f.pattern = els.e.pattern.value;
+      f.hint = els.e.hint.value;
+      f.options = els.e.options.value.split(/\n+/).filter(Boolean);
+      els.editor.close();
+      renderList();
+      renderPreview();
+    }
+
+    function delField(id) { fields = fields.filter(x=>x.id!==id); renderList(); renderPreview(); }
+    function move(id, dir) {
+      const i = fields.findIndex(x=>x.id===id);
+      const j = i + (dir==='up'?-1:1);
+      if (j<0 || j>=fields.length) return;
+      [fields[i], fields[j]] = [fields[j], fields[i]];
+      renderList(); renderPreview();
+    }
+
+    function dupField(id) {
+      const i = fields.findIndex(x=>x.id===id);
+      if (i<0) return;
+      const clone = JSON.parse(JSON.stringify(fields[i]));
+      clone.id = uid();
+      clone.name = clone.name + '_copy';
+      fields.splice(i+1, 0, clone);
+      renderList(); renderPreview();
+    }
+
+    // ===== Rendering =====
+    function renderList() {
+      els.list.innerHTML = '';
+      const tpl = $('#field-card-tpl');
+      fields.forEach((f, idx) => {
+        const node = tpl.content.firstElementChild.cloneNode(true);
+        node.dataset.id = f.id;
+        node.querySelector('.field-title').textContent = `${idx+1}. ${f.label}`;
+        node.querySelector('.muted').textContent = `${f.type} — name: ${f.name}`;
+        node.addEventListener('dragstart', e=>{
+          node.classList.add('ghost');
+          e.dataTransfer.setData('text/plain', f.id);
+        });
+        node.addEventListener('dragend', ()=> node.classList.remove('ghost'));
+        node.addEventListener('dragover', e=> e.preventDefault());
+        node.addEventListener('drop', e=>{
+          e.preventDefault();
+          const draggedId = e.dataTransfer.getData('text/plain');
+          const from = fields.findIndex(x=>x.id===draggedId);
+          const to = fields.findIndex(x=>x.id===f.id);
+          if (from<0 || to<0 || from===to) return;
+          const [item] = fields.splice(from,1);
+          fields.splice(to,0,item);
+          renderList(); renderPreview();
+        });
+        node.addEventListener('click', (e)=>{
+          const act = e.target.closest('button')?.dataset.act;
+          if (!act) return;
+          if (act==='edit') editField(f.id);
+          if (act==='dup') dupField(f.id);
+          if (act==='del') delField(f.id);
+          if (act==='up') move(f.id,'up');
+          if (act==='down') move(f.id,'down');
+        });
+        els.list.appendChild(node);
+      });
+    }
+
+    function fieldToHTML(f) {
+      const req = f.required ? ' required' : '';
+      const pattern = f.pattern ? ` pattern="${f.pattern.replace(/"/g,'&quot;')}"` : '';
+      const min = f.min !== '' ? ` min="${f.min}"` : '';
+      const max = f.max !== '' ? ` max="${f.max}"` : '';
+      const ph = f.placeholder ? ` placeholder="${f.placeholder.replace(/"/g,'&quot;')}"` : '';
+      const hint = f.hint ? `<div class="hint">${escapeHtml(f.hint)}</div>` : '';
+
+      switch (f.type) {
+        case 'textarea':
+          return `<div class="field"><label for="${f.name}">${escapeHtml(f.label)}</label><textarea id="${f.name}" name="${f.name}"${ph}${req}${pattern}></textarea>${hint}</div>`;
+        case 'select':
+          return `<div class="field"><label for="${f.name}">${escapeHtml(f.label)}</label><select id="${f.name}" name="${f.name}"${req}>${(f.options||[]).map(o=>`<option>${escapeHtml(o)}</option>`).join('')}</select>${hint}</div>`;
+        case 'radio':
+          return `<fieldset class="field"><legend>${escapeHtml(f.label)}</legend>${(f.options||[]).map((o,i)=>`<label class="inline"><input type="radio" name="${f.name}" value="${escapeHtml(o)}"${req && i===0? ' required':''}> ${escapeHtml(o)}</label>`).join('')}${hint}</fieldset>`;
+        case 'checkbox':
+          return `<div class="field"><label class="inline"><input type="checkbox" id="${f.name}" name="${f.name}"${req}> ${escapeHtml(f.label)}</label>${hint}</div>`;
+        case 'file':
+          return `<div class="field"><label for="${f.name}">${escapeHtml(f.label)}</label><input type="file" id="${f.name}" name="${f.name}"${req}>${hint}</div>`;
+        default:
+          return `<div class="field"><label for="${f.name}">${escapeHtml(f.label)}</label><input type="${f.type}" id="${f.name}" name="${f.name}"${ph}${req}${min}${max}${pattern}>${hint}</div>`;
+      }
+    }
+
+    function renderPreview() {
+      const title = els.title.value.trim();
+      const fid = els.formId.value.trim() || 'voltForm';
+      const act = els.action.value.trim();
+      const method = els.method.value || 'POST';
+      const useCollector = els.collector.checked && !act;
+
+      const formInner = fields.map(fieldToHTML).join('\n');
+      const onsubmit = useCollector ? ' onsubmit="return VoltCollector.handleSubmit(event)"' : '';
+      const html = `\n${title?`<h3>${escapeHtml(title)}</h3>`:''}\n<form id="${escapeHtml(fid)}" method="${method}" action="${escapeHtml(act)}"${onsubmit}>\n${formInner}\n  <button class="btn" type="submit">Submit</button>\n</form>`;
+      els.preview.innerHTML = html;
+
+      // Attach collector to preview when enabled
+      if (useCollector) attachCollector($('#'+CSS.escape(fid)));
+    }
+
+    // ===== Export =====
+    function generateHTML() {
+      const title = els.title.value.trim();
+      const fid = els.formId.value.trim() || 'voltForm';
+      const act = els.action.value.trim();
+      const method = els.method.value || 'POST';
+      const useCollector = els.collector.checked && !act;
+
+      const fieldsHTML = fields.map(fieldToHTML).join('\n');
+      const onsubmit = useCollector ? ' onsubmit="return VoltCollector.handleSubmit(event)"' : '';
+      const collectorJS = useCollector ? getCollectorJS() : '';
+
+      const out = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>${escapeHtml(title||'Volt Form')}</title>\n<style>\nbody{font-family:Cursive, Sans-serif;background-color:#000;color:#fefefe;margin:0;padding:24px}\n.btn{background-color:rgba(20,0,255,1);padding:5px 15px;border-radius:10px;color:#000;box-shadow:1px 1px #ff1400;border:none}\n.btn:hover{background-color:rgba(20,0,255,.5);cursor:pointer;border-radius:5px}\n.btn:focus{cursor:crosshair;padding:7px 17px;outline:none}\n.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}\ninput,textarea,select{background:#000;color:#fefefe;border:1px solid #2a2a2a;border-radius:8px;padding:8px;width:100%}\n.hint{font-size:.85rem;color:#c8c8c8}\n</style>\n</head>\n<body>\n${title?`<h2>${escapeHtml(title)}</h2>`:''}\n<form id="${escapeHtml(fid)}" method="${method}" action="${escapeHtml(act)}"${onsubmit}>\n${fieldsHTML}\n  <button class="btn" type="submit">Submit</button>\n</form>\n${collectorJS}\n</body></n></html>`;
+      els.export.textContent = out;
+      return out;
+    }
+
+    function copyHTML() {
+      const txt = els.export.textContent.trim() || generateHTML();
+      navigator.clipboard.writeText(txt).then(()=>{
+        toast('Copied!');
+      });
+    }
+
+    function downloadHTML() {
+      const txt = els.export.textContent.trim() || generateHTML();
+      const blob = new Blob([txt], {type:'text/html'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const name = (els.title.value.trim() || 'volt-form')
+        .toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+      a.download = (name||'volt-form') + '.html';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // ===== Local Save/Load =====
+    function saveDesign() {
+      const data = { fields, meta: {
+        title: els.title.value, id: els.formId.value, action: els.action.value, method: els.method.value, collector: els.collector.checked
+      }};
+      localStorage.setItem('voltForms.design', JSON.stringify(data));
+      toast('Design saved locally');
+    }
+
+    function loadDesign() {
+      const raw = localStorage.getItem('voltForms.design');
+      if (!raw) { toast('Nothing saved yet'); return; }
+      try {
+        const data = JSON.parse(raw);
+        fields = data.fields || [];
+        els.title.value = data.meta?.title || '';
+        els.formId.value = data.meta?.id || '';
+        els.action.value = data.meta?.action || '';
+        els.method.value = data.meta?.method || 'POST';
+        els.collector.checked = !!data.meta?.collector;
+        renderList(); renderPreview();
+        toast('Design loaded');
+      } catch(err) {
+        console.error(err); toast('Failed to load');
+      }
+    }
+
+    function newDesign() { fields = []; renderList(); renderPreview(); els.export.textContent=''; toast('New design'); }
+
+    // ===== Collector (local) =====
+    function getCollectorJS() {
+      return `<script>\n(function(){\n  const KEY='voltForms.submissions';\n  function get(){ try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]} }\n  function set(v){ localStorage.setItem(KEY, JSON.stringify(v)); }\n  window.VoltCollector = {\n    handleSubmit: function(e){\n      e.preventDefault();\n      var form = e.target;\n      var data = {};\n      var fd = new FormData(form);\n      fd.forEach(function(v,k){ if (data[k]) { if (!Array.isArray(data[k])) data[k]=[data[k]]; data[k].push(v); } else { data[k]=v; } });\n      var rec = { formId: form.id || 'voltForm', ts: new Date().toISOString(), data: data };\n      var all = get(); all.unshift(rec); set(all);\n      form.reset();\n      alert('Submitted locally (no server).');\n      return false;\n    }\n  };\n})();\n<\/script>`;
+    }
+
+    function attachCollector(formEl) {
+      if (!formEl) return;
+      if (!window.VoltCollector) {
+        // minimal inline collector for the preview only
+        window.VoltCollector = {
+          handleSubmit(e){
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const data = {};
+            fd.forEach((v,k)=>{ if (data[k]) { if(!Array.isArray(data[k])) data[k]=[data[k]]; data[k].push(v);} else { data[k]=v; } });
+            const rec = { formId: e.target.id||'voltForm', ts: new Date().toISOString(), data };
+            const key = 'voltForms.submissions';
+            const all = JSON.parse(localStorage.getItem(key)||'[]');
+            all.unshift(rec); localStorage.setItem(key, JSON.stringify(all));
+            e.target.reset();
+            toast('Submitted locally (preview).');
+            return false;
+          }
+        };
+      }
+    }
+
+    function refreshSubs() {
+      const all = JSON.parse(localStorage.getItem('voltForms.submissions')||'[]');
+      els.subs.textContent = JSON.stringify(all, null, 2) || 'No submissions yet.';
+    }
+    function clearSubs() {
+      localStorage.removeItem('voltForms.submissions');
+      refreshSubs();
+      toast('Cleared');
+    }
+
+    // ===== Helpers =====
+    function escapeHtml(s=''){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+    function toast(msg){
+      const t = document.createElement('div');
+      t.textContent = msg; t.className = 'pill success';
+      t.style.position='fixed'; t.style.bottom='16px'; t.style.right='16px'; t.style.zIndex='1000';
+      document.body.appendChild(t); setTimeout(()=>t.remove(), 1400);
+    }
+
+    function toggleOptions(){
+      const type = els.e.type.value;
+      els.e.optionsWrap.style.display = (type==='select' || type==='radio') ? 'block' : 'none';
+    }
+
+    // ===== Events =====
+    els.btnAdd.addEventListener('click', ()=> addField(els.addType.value));
+    els.title.addEventListener('input', renderPreview);
+    els.formId.addEventListener('input', renderPreview);
+    els.action.addEventListener('input', renderPreview);
+    els.method.addEventListener('change', renderPreview);
+    els.collector.addEventListener('change', renderPreview);
+
+    els.btnGen.addEventListener('click', generateHTML);
+    els.btnCopy.addEventListener('click', copyHTML);
+    els.btnDownload.addEventListener('click', downloadHTML);
+
+    els.btnSave.addEventListener('click', saveDesign);
+    els.btnLoad.addEventListener('click', loadDesign);
+    els.btnNew.addEventListener('click', newDesign);
+
+    els.btnRefreshSub.addEventListener('click', refreshSubs);
+    els.btnClearSub.addEventListener('click', clearSubs);
+
+    els.e.save.addEventListener('click', saveEdit);
+    els.e.type.addEventListener('change', toggleOptions);
+
+    // Keyboard reordering
+    els.list.addEventListener('keydown', (e)=>{
+      const card = e.target.closest('.field-card');
+      if (!card) return;
+      const id = card.dataset.id;
+      if (e.key==='ArrowUp'){ move(id,'up'); card.focus?.(); }
+      if (e.key==='ArrowDown'){ move(id,'down'); card.focus?.(); }
+    });
+
+    // Seed a starter
+    addField('text');
+    addField('email');
+    renderPreview();
+    refreshSubs();
+  </script>
+</body>
+</html>
